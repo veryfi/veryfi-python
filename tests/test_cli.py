@@ -163,6 +163,21 @@ def test_legacy_key_still_requires_username(
     assert json.loads(result.stderr)["missing_env_vars"] == ["VERYFI_USERNAME"]
 
 
+def test_client_scoped_key_rejected_on_v7(
+    runner: CliRunner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for key in CREDS_ENV:
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("VERYFI_CLIENT_ID", "cid")
+    monkeypatch.setenv("VERYFI_API_KEY", "vrfk_abc123")
+    monkeypatch.setenv("VERYFI_API_VERSION", "v7")
+    result = runner.invoke(app, ["documents", "get", "1"])
+    assert result.exit_code == 2
+    payload = json.loads(result.stderr)
+    assert payload["error"] == "invalid configuration"
+    assert "only work with API v8" in payload["detail"]
+
+
 def test_cli_flags_override_env(runner: CliRunner, monkeypatch: pytest.MonkeyPatch) -> None:
     """Explicit `--client-id` etc. must take precedence over env vars."""
     for key, value in CREDS_ENV.items():

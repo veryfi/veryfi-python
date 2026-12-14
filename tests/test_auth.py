@@ -76,3 +76,26 @@ def test_legacy_request_still_sends_client_id_and_signature():
     assert sent["Authorization"] == "apikey user:legacykey"
     assert sent["Client-Id"] == "cid"
     assert "X-Veryfi-Request-Signature" in sent
+
+
+def test_bearer_key_rejected_on_other_api_versions():
+    """The backend only accepts vrfk_ keys on v8, so fail fast at construction."""
+    with pytest.raises(ValueError, match=r"Client-scoped \(vrfk_\) API keys only work with API v8"):
+        Client("cid", "secret", api_key="vrfk_abc123", api_version="v7")
+
+
+@responses.activate
+def test_bearer_key_works_on_v8():
+    responses.add(responses.GET, DOCUMENT_URL, json={"id": 1}, status=200)
+    client = Client("cid", "secret", api_key="vrfk_abc123", api_version="v8")
+    assert client.get_document(1) == {"id": 1}
+    assert responses.calls[0].request.headers["Authorization"] == "Bearer vrfk_abc123"
+
+
+@responses.activate
+def test_legacy_key_still_works_on_v7():
+    v7_url = "https://api.veryfi.com/api/v7/partner/documents/1/"
+    responses.add(responses.GET, v7_url, json={"id": 1}, status=200)
+    client = Client("cid", "secret", "user", "legacykey", api_version="v7")
+    assert client.get_document(1) == {"id": 1}
+    assert responses.calls[0].request.headers["Authorization"] == "apikey user:legacykey"

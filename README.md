@@ -61,7 +61,7 @@ Veryfi issues two kinds of API key. The client picks the `Authorization` header 
 
 #### Client-scoped keys (recommended)
 
-Client-scoped keys start with `vrfk_`. They belong to your API client rather than to a user, so no `username` is needed. They are sent as `Authorization: Bearer <api_key>`.
+Client-scoped keys start with `vrfk_`. They belong to your API client rather than to a user, so no `username` is needed. They are sent as `Authorization: Bearer <api_key>`. They only work with API `v8` (the default): passing another `api_version` with a `vrfk_` key raises `ValueError`.
 
 ```python
 from veryfi import Client

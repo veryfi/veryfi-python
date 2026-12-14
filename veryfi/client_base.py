@@ -29,6 +29,8 @@ _PACKAGE_VERSION = _resolve_package_version()
 
 # Client-scoped API keys start with this prefix and authenticate as a Bearer token (no username).
 _BEARER_KEY_PREFIX = "vrfk_"
+# The only partner API version that accepts client-scoped keys.
+_BEARER_API_VERSION = "v8"
 
 
 def is_client_scoped_key(api_key: Optional[str]) -> bool:
@@ -53,6 +55,12 @@ class Client:
     ):
         # ``username`` is optional: client-scoped keys (``vrfk_...``) authenticate as a Bearer
         # token and need no username. Legacy ``apikey`` auth still requires it.
+        if is_client_scoped_key(api_key) and api_version != _BEARER_API_VERSION:
+            raise ValueError(
+                f"Client-scoped (vrfk_) API keys only work with API {_BEARER_API_VERSION}; "
+                f"got api_version={api_version!r}. Use api_version={_BEARER_API_VERSION!r} "
+                "or a legacy API key with username."
+            )
         self.client_id = client_id
         self.client_secret = client_secret
         self.username = username or ""

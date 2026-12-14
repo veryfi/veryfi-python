@@ -144,7 +144,12 @@ def get_client(ctx: typer.Context) -> Client:
     if state.timeout is not None:
         kwargs["timeout"] = state.timeout
 
-    state._client = Client(**kwargs)
+    try:
+        state._client = Client(**kwargs)
+    except ValueError as exc:
+        # e.g. a client-scoped (vrfk_) key with an API version other than v8.
+        _print_error({"error": "invalid configuration", "detail": str(exc)})
+        raise typer.Exit(code=2)
     return state._client
 
 
