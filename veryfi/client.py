@@ -1,3 +1,5 @@
+from typing import Optional
+
 from veryfi.client_base import Client as ClientBase
 
 from veryfi.a_docs import ADocs
@@ -18,8 +20,8 @@ class Client(
         self,
         client_id: str,
         client_secret: str,
-        username: str,
-        api_key: str,
+        username: Optional[str] = None,
+        api_key: str = "",
         base_url: str = ClientBase.BASE_URL,
         api_version: str = ClientBase.API_VERSION,
         timeout: int = ClientBase.API_TIMEOUT,

@@ -74,14 +74,14 @@ def main(
         None,
         "--username",
         envvar="VERYFI_USERNAME",
-        help="Veryfi account username. Overrides VERYFI_USERNAME.",
+        help="Veryfi account username (legacy API keys only). Overrides VERYFI_USERNAME.",
         show_envvar=False,
     ),
     api_key: Optional[str] = typer.Option(
         None,
         "--api-key",
         envvar="VERYFI_API_KEY",
-        help="Veryfi account API key. Overrides VERYFI_API_KEY.",
+        help="Veryfi API key; client-scoped vrfk_ keys need no username. Overrides VERYFI_API_KEY.",
         show_envvar=False,
     ),
     base_url: Optional[str] = typer.Option(

@@ -27,6 +27,14 @@ def _resolve_package_version() -> str:
 
 _PACKAGE_VERSION = _resolve_package_version()
 
+# Client-scoped API keys start with this prefix and authenticate as a Bearer token (no username).
+_BEARER_KEY_PREFIX = "vrfk_"
+
+
+def is_client_scoped_key(api_key: Optional[str]) -> bool:
+    """Return True for a client-scoped API key (``vrfk_...``), which is sent as a Bearer token."""
+    return bool(api_key) and api_key.startswith(_BEARER_KEY_PREFIX)
+
 
 class Client:
     API_VERSION = "v8"
@@ -37,15 +45,17 @@ class Client:
         self,
         client_id: str,
         client_secret: str,
-        username: str,
-        api_key: str,
+        username: Optional[str] = None,
+        api_key: str = "",
         base_url: str = BASE_URL,
         api_version: str = API_VERSION,
         timeout: int = API_TIMEOUT,
     ):
+        # ``username`` is optional: client-scoped keys (``vrfk_...``) authenticate as a Bearer
+        # token and need no username. Legacy ``apikey`` auth still requires it.
         self.client_id = client_id
         self.client_secret = client_secret
-        self.username = username
+        self.username = username or ""
         self.api_key = api_key
         self.base_url = base_url
         self.api_version = api_version
@@ -66,7 +76,11 @@ class Client:
             "Client-Id": self.client_id,
         }
 
-        final_headers.update({"Authorization": f"apikey {self.username}:{self.api_key}"})
+        # Client-scoped keys (vrfk_ prefix) use Bearer auth; all others use the legacy apikey format.
+        if is_client_scoped_key(self.api_key):
+            final_headers.update({"Authorization": f"Bearer {self.api_key}"})
+        else:
+            final_headers.update({"Authorization": f"apikey {self.username}:{self.api_key}"})
 
         return final_headers
 

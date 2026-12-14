@@ -20,6 +20,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional
 import typer
 
 from veryfi import Client
+from veryfi.client_base import is_client_scoped_key
 from veryfi.errors import VeryfiClientError
 
 ENV_PREFIX = "VERYFI_"
@@ -111,9 +112,11 @@ def get_client(ctx: typer.Context) -> Client:
     if state._client is not None:
         return state._client
 
-    missing = [
-        EnvKeys[name] for name in ("client_id", "username", "api_key") if not getattr(state, name)
-    ]
+    # Client-scoped keys (vrfk_...) authenticate as a Bearer token and need no username.
+    required = ["client_id", "api_key"]
+    if not is_client_scoped_key(state.api_key):
+        required.insert(1, "username")
+    missing = [EnvKeys[name] for name in required if not getattr(state, name)]
     if missing:
         _print_error(
             {
@@ -121,7 +124,8 @@ def get_client(ctx: typer.Context) -> Client:
                 "missing_env_vars": missing,
                 "hint": (
                     "Set the env vars listed above or pass --client-id / "
-                    "--username / --api-key (and optionally --client-secret)."
+                    "--username / --api-key (and optionally --client-secret). "
+                    "--username is not needed with a client-scoped (vrfk_) API key."
                 ),
             }
         )

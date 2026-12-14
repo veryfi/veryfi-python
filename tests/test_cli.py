@@ -134,6 +134,35 @@ def test_missing_credentials_exit_code_2(
     }
 
 
+def test_client_scoped_key_needs_no_username(
+    runner: CliRunner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A vrfk_ API key authenticates as Bearer, so VERYFI_USERNAME may be unset."""
+    for key in CREDS_ENV:
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("VERYFI_CLIENT_ID", "cid")
+    monkeypatch.setenv("VERYFI_API_KEY", "vrfk_abc123")
+
+    with responses.RequestsMock() as rsps:
+        rsps.add(responses.GET, f"{BASE}/documents/1/", json={"id": 1}, status=200)
+        result = runner.invoke(app, ["documents", "get", "1"])
+        assert result.exit_code == 0, result.stderr
+        assert rsps.calls[0].request.headers.get("Authorization") == "Bearer vrfk_abc123"
+        assert rsps.calls[0].request.headers.get("Client-Id") == "cid"
+
+
+def test_legacy_key_still_requires_username(
+    runner: CliRunner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for key in CREDS_ENV:
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("VERYFI_CLIENT_ID", "cid")
+    monkeypatch.setenv("VERYFI_API_KEY", "xvrfk_not_client_scoped")
+    result = runner.invoke(app, ["documents", "get", "1"])
+    assert result.exit_code == 2
+    assert json.loads(result.stderr)["missing_env_vars"] == ["VERYFI_USERNAME"]
+
+
 def test_cli_flags_override_env(runner: CliRunner, monkeypatch: pytest.MonkeyPatch) -> None:
     """Explicit `--client-id` etc. must take precedence over env vars."""
     for key, value in CREDS_ENV.items():

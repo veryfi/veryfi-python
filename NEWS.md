@@ -1,5 +1,11 @@
 CHANGES
 =======
+5.3.0
+-----
+* Support client-scoped API keys: a key starting with `vrfk_` is sent as `Authorization: Bearer <key>`; other keys keep the legacy `apikey <username>:<key>` header
+* Make `username` optional so a client can be created with only a client-scoped key; `CLIENT-ID` and the request signature are sent as before
+* CLI: `VERYFI_USERNAME` / `--username` is no longer required when `VERYFI_API_KEY` is a `vrfk_` key
+
 5.1.0
 -----
 * Add `veryfi` command-line interface and `python -m veryfi` module entry point
