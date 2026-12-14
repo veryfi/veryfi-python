@@ -6,6 +6,7 @@ CHANGES
 * Make `username` optional so a client can be created with only a client-scoped key; `CLIENT-ID` and the request signature are sent as before
 * CLI: `VERYFI_USERNAME` / `--username` is no longer required when `VERYFI_API_KEY` is a `vrfk_` key
 * Raise `ValueError` when a `vrfk_` key is used with an `api_version` other than `v8` (the backend only accepts client-scoped keys on v8)
+* Raise `ValueError` before sending when a `vrfk_` key calls a route that refuses client-scoped keys (client keys, TLS certificates, OCR counts, global tags, v7)
 
 5.1.0
 -----

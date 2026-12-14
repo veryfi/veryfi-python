@@ -1,8 +1,10 @@
+import re
+
 import pytest
 import responses
 
 from veryfi import Client
-from veryfi.client_base import is_client_scoped_key
+from veryfi.client_base import _BEARER_REFUSED_ROUTES, bearer_refused_route, is_client_scoped_key
 
 DOCUMENT_URL = "https://api.veryfi.com/api/v8/partner/documents/1/"
 
@@ -99,3 +101,67 @@ def test_legacy_key_still_works_on_v7():
     client = Client("cid", "secret", "user", "legacykey", api_version="v7")
     assert client.get_document(1) == {"id": 1}
     assert responses.calls[0].request.headers["Authorization"] == "apikey user:legacykey"
+
+
+V8 = "https://api.veryfi.com/api/v8/partner"
+
+
+@pytest.mark.parametrize(
+    "method, endpoint, refused",
+    [
+        ("GET", "/ocr-counts/", "GET /api/v8/partner/ocr-counts"),
+        ("GET", "/client-keys/", "GET /api/v8/partner/client-keys"),
+        ("DELETE", "/client-keys/12/", "DELETE /api/v8/partner/client-keys/{id}"),
+        ("GET", "/settings/tls-certificate", "GET /api/v8/partner/settings/tls-certificate"),
+        ("GET", "/tags/", "GET /api/v8/partner/tags"),
+        ("DELETE", "/tags/7", "DELETE /api/v8/partner/tags/{tag_id}"),
+        ("GET", "/parse/mcp", "GET /api/v8/partner/parse/mcp"),
+    ],
+)
+@responses.activate
+def test_bearer_key_refused_routes_fail_before_sending(method, endpoint, refused):
+    """A vrfk_ key on a route that refuses Bearer auth raises before any HTTP request."""
+    client = Client("cid", "secret", api_key="vrfk_abc123")
+    with pytest.raises(ValueError, match=re.escape(f"cannot call {refused}")):
+        client._request(method, endpoint)
+    assert len(responses.calls) == 0
+
+
+@pytest.mark.parametrize(
+    "method, endpoint",
+    [
+        ("GET", "/documents/1/tags"),  # per-document tags are not the refused global /tags
+        ("DELETE", "/documents/1/tags/7"),
+        ("POST", "/parse/mcp"),  # opened by PLAT-9702
+        ("GET", "/documents/1/tax-lines"),  # opened by PLAT-9702
+        ("GET", "/blueprints"),
+        ("GET", "/documents/schema"),
+    ],
+)
+@responses.activate
+def test_bearer_key_allowed_routes_are_sent(method, endpoint):
+    responses.add(method, f"{V8}{endpoint}", json={}, status=200)
+    client = Client("cid", "secret", api_key="vrfk_abc123")
+    client._request(method, endpoint)
+    assert responses.calls[0].request.headers["Authorization"] == "Bearer vrfk_abc123"
+
+
+@responses.activate
+def test_legacy_key_not_affected_by_bearer_route_guard():
+    responses.add(responses.GET, f"{V8}/ocr-counts/", json={"count": 1}, status=200)
+    client = Client("cid", "secret", "user", "legacykey")
+    assert client._request("GET", "/ocr-counts/") == {"count": 1}
+
+
+def test_bearer_route_guard_version_rule():
+    """Every v7 route refuses vrfk_ keys; v1 routes that accept Bearer are left alone."""
+    base = "https://api.veryfi.com/api"
+    assert bearer_refused_route("GET", f"{base}/v7/partner/documents/") is not None
+    assert bearer_refused_route("GET", f"{base}/v1/partner/settings/api-keys/verify") is None
+    assert bearer_refused_route("GET", f"{base}/v1/release-notifications") is not None
+
+
+def test_bearer_refused_routes_are_well_formed():
+    for route in _BEARER_REFUSED_ROUTES:
+        method, path = route.split(" ", 1)
+        assert method.isupper() and path.startswith("/api/") and not path.endswith("/")
