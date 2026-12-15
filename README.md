@@ -57,6 +57,26 @@ If you don't have a Veryfi account, register at [app.veryfi.com/signup/api/](htt
 
 ### Initialize the client
 
+Veryfi issues two kinds of API key. The client picks the `Authorization` header from the key's prefix, so you only pass the key you have.
+
+#### Client-scoped keys (recommended)
+
+Client-scoped keys start with `vrfk_`. They belong to your API client rather than to a user, so no `username` is needed. They are sent as `Authorization: Bearer <api_key>`. They only work with API `v8` (the default): passing another `api_version` with a `vrfk_` key raises `ValueError`. The few account-admin endpoints that refuse client-scoped keys (client keys, TLS certificates, OCR counts) raise `ValueError` before the request is sent; use a legacy key for those.
+
+```python
+from veryfi import Client
+
+client = Client(
+    client_id="your_client_id",
+    client_secret="your_client_secret",
+    api_key="vrfk_your_client_scoped_key",
+)
+```
+
+#### Legacy user keys
+
+Any key that does not start with `vrfk_` is a legacy user key. It needs the `username` it belongs to and is sent as `Authorization: apikey <username>:<api_key>`. Legacy keys keep working.
+
 ```python
 from veryfi import Client
 
@@ -67,6 +87,8 @@ client = Client(
     api_key="your_api_key",
 )
 ```
+
+With either key type, every request also sends your `CLIENT-ID` header, and the `X-Veryfi-Request-Signature` HMAC signature when `client_secret` is set.
 
 Optional constructor parameters:
 
@@ -353,7 +375,7 @@ from veryfi.errors import (
 try:
     response = client.process_document(file_path="/tmp/receipt.jpg")
 except UnauthorizedAccessToken:
-    print("Check your client_id, username, and api_key.")
+    print("Check your client_id and api_key (and username, for legacy keys).")
 except ResourceNotFound:
     print("The requested document does not exist.")
 except AccessLimitReached:
@@ -396,8 +418,8 @@ Credentials are read from environment variables (preferred for agents) or equiva
 |---------|------|-------------|
 | `VERYFI_CLIENT_ID` | `--client-id` | Required |
 | `VERYFI_CLIENT_SECRET` | `--client-secret` | Optional — enables HMAC request signing |
-| `VERYFI_USERNAME` | `--username` | Required |
-| `VERYFI_API_KEY` | `--api-key` | Required |
+| `VERYFI_USERNAME` | `--username` | Required for legacy keys; not needed with a client-scoped `vrfk_` key |
+| `VERYFI_API_KEY` | `--api-key` | Required; a `vrfk_` key is sent as a Bearer token |
 | `VERYFI_BASE_URL` | `--base-url` | Optional, defaults to `https://api.veryfi.com/api/` |
 | `VERYFI_API_VERSION` | `--api-version` | Optional, defaults to `v8` |
 | `VERYFI_TIMEOUT` | `--timeout` | Optional, defaults to `30` seconds |
@@ -407,7 +429,8 @@ If any required credential is missing the CLI exits with code `2` and a JSON err
 ### Quick examples
 
 ```bash
-export VERYFI_CLIENT_ID=... VERYFI_USERNAME=... VERYFI_API_KEY=...
+export VERYFI_CLIENT_ID=... VERYFI_API_KEY=vrfk_...
+# Legacy user keys also need: export VERYFI_USERNAME=...
 # Optional:
 export VERYFI_CLIENT_SECRET=...
 
