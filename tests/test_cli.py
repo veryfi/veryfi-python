@@ -523,6 +523,24 @@ def test_unauthorized_status(runner: CliRunner, env: dict) -> None:
     assert payload["exception"] == "UnauthorizedAccessToken"
 
 
+@responses.activate
+def test_non_json_503_maps_to_service_unavailable(runner: CliRunner, env: dict) -> None:
+    """Non-JSON 503 responses still surface HTTP status and ServiceUnavailable in CLI JSON."""
+    responses.add(
+        responses.GET,
+        f"{BASE}/documents/1/",
+        body="<html>503 Service Temporarily Unavailable</html>",
+        content_type="text/html",
+        status=503,
+    )
+    result = runner.invoke(app, ["documents", "get", "1"])
+    assert result.exit_code == 255  # 503 clips down to 255 (max POSIX exit code)
+    payload = json.loads(result.stderr)
+    assert payload["status"] == 503
+    assert payload["exception"] == "ServiceUnavailable"
+    assert "503 Service Temporarily Unavailable" in payload["error"]
+
+
 # --- output formatting ------------------------------------------------------
 
 

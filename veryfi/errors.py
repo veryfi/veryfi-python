@@ -10,6 +10,8 @@ class VeryfiClientError(Exception):
 
         if getattr(self, "error"):
             super().__init__(f"{self.status}, {getattr(self, 'error')}")
+        else:
+            super().__init__(f"{self.status}")
 
     @staticmethod
     def from_response(raw_response):
@@ -21,7 +23,16 @@ class VeryfiClientError(Exception):
         }
         """
         error_cls = _error_map.get(raw_response.status_code) or VeryfiClientError
-        return error_cls(raw_response, **raw_response.json())
+        try:
+            error_info = raw_response.json()
+        except ValueError:
+            error_info = None
+
+        if not isinstance(error_info, dict):
+            fallback_error = (raw_response.text or "").strip() or raw_response.reason
+            error_info = {"error": fallback_error} if fallback_error else {}
+
+        return error_cls(raw_response, **error_info)
 
 
 class UnauthorizedAccessToken(VeryfiClientError):
